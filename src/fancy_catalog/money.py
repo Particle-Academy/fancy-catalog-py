@@ -1,13 +1,13 @@
 """Money, in integer minor units, with no float anywhere in the path.
 
 Stripe stores an amount as an integer in the currency's smallest unit -- 1999
-for $19.99, 1000 for JPY 1000, 1005 for KWD 1.005. Both twins of this package
-(``laravel-catalog`` and ``@particle-academy/fancy-catalog``) store the same
-integer and **neither converts to or from a decimal string**, so every consumer
-writes that conversion themselves, in application code, where nothing checks it.
+for $19.99, 1000 for JPY 1000, 1005 for KWD 1.005. A person types a decimal
+string, and the conversion between the two is easy to get wrong by hand.
 
 This module is that conversion, done once and pinned by the shared
-``shared/money-minor-units`` conformance suite.
+``shared/money-minor-units`` conformance suite, which the PHP and Node versions
+of this package (``laravel-catalog`` and ``@particle-academy/fancy-catalog``)
+also run.
 
 ## The bug it exists to stop
 

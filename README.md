@@ -42,8 +42,8 @@ catalog.subscription_checkout_url(price, customer="cus_123", success_url="...", 
 ## Money is the point
 
 Stripe stores an amount as an integer in the currency's smallest unit. A human
-types a decimal string. **The conversion between them is where money is lost,
-and neither twin owns it** — so every consumer writes it themselves:
+types a decimal string. **The conversion between them is where money is lost**
+when an application writes it by hand:
 
 ```python
 int(19.99 * 100)  # 1998.  One cent, on every order.

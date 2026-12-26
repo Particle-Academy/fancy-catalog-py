@@ -10,6 +10,9 @@ version number is not a promise it can yet keep; the entries are.
 
 ### Changed
 
+- Docs: the README and the `money` module no longer say that the PHP and Node
+  versions leave decimal conversion to the application. Both now have it. No
+  code changed; nothing to do.
 - Tests: the fancy-conformance pin moved from 0.64.0 to 0.69.0 (dev-only). No runtime change; nothing to do.
 - CI: the fancy-conformance pin moved v0.62.0 to v0.64.0 (CI checkout ref and `PINNED_SUITE_VERSION`). CI-only; no runtime change, nothing to do.
 
