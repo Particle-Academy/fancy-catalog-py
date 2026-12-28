@@ -83,6 +83,20 @@ catalog.sync_price(price)  # old price archived, new one created
 price.external_id  # a NEW Stripe id
 ```
 
+## Metadata and `last_synced_at`
+
+Your store keeps `metadata` as you wrote it. Stripe accepts only strings, so its
+copy has each nested value as one JSON string:
+`{"storefront": {"plan": {"show": True}}}` becomes `storefront` =
+`{"plan":{"show":true}}`. Metadata over Stripe's limits (50 keys, 40-character
+keys, 500-character values, no square brackets in keys) raises
+`StripeMetadataError`, which names the key, and that product or price is not
+sent.
+
+`sync_product_and_prices` sets `last_synced_at` on the product and its prices,
+except on a row edited while the sync ran: that edit still needs a sync, and
+`is_out_of_sync` says so.
+
 ## Passing a Stripe client
 
 `stripe` is **not** a dependency. The client is injected and used through six

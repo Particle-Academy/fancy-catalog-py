@@ -12,6 +12,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from .money import currency_exponent, to_minor_units
+from .row_contents import row_contents
 from .stores import (
     InMemoryPriceStore,
     InMemoryProductFeatureStore,
@@ -39,6 +40,23 @@ __all__ = ["Catalog", "create_catalog"]
 
 def _now() -> datetime:
     return datetime.now(UTC)
+
+
+def _record_sync(row: Product | Price, contents: str, before: str | None) -> bool:
+    """Mark a row as synced unless it changed since ``before``.
+
+    Stripe has not seen such a change. Returns whether the row needs saving.
+    """
+    if contents == before:
+        row.last_synced_at = _now()
+        return True
+    # An earlier stamp that is not older than the edit would hide it.
+    if row.last_synced_at is not None and not (
+        row.updated_at is not None and row.updated_at > row.last_synced_at
+    ):
+        row.last_synced_at = None
+        return True
+    return False
 
 
 class Catalog:
@@ -79,15 +97,24 @@ class Catalog:
 
         The stamp is what ``is_out_of_sync`` compares against, so it lands here
         rather than inside the sync layer -- a partially-synced product must not
-        claim to be current.
+        claim to be current. Nor may a row edited, or a price added, while the
+        sync ran: Stripe has not seen that change.
         """
+        # What the store holds before the sync, to spot a row edited while it runs.
+        stored = self.products.find(product.id)
+        product_before = None if stored is None else row_contents(stored, Product)
+        prices_before = {
+            price.id: row_contents(price, Price) for price in self.prices.for_product(product.id)
+        }
+
         result = self._sync.sync_product_and_prices(product)
-        stamped_at = _now()
-        result.last_synced_at = stamped_at
-        self.products.save(result)
+
+        contents = row_contents(result, Product)
+        if _record_sync(result, contents, product_before or contents):
+            self.products.save(result)
         for price in self.prices.for_product(result.id):
-            price.last_synced_at = stamped_at
-            self.prices.save(price)
+            if _record_sync(price, row_contents(price, Price), prices_before.get(price.id)):
+                self.prices.save(price)
         if self._on_product_synced is not None:
             self._on_product_synced(result.id)
         return result

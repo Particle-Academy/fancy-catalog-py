@@ -24,8 +24,10 @@ import json
 from collections.abc import Mapping
 from typing import Any, Protocol
 
+from .row_contents import row_contents
 from .stores import PriceStore, ProductStore
 from .stripe_client import StripeLike, stripe_get
+from .stripe_metadata import stripe_metadata
 from .types import ConnectionTestResult, Price, Product
 
 __all__ = ["CatalogLogger", "StripeCatalogSync"]
@@ -66,14 +68,16 @@ class StripeCatalogSync:
             params: dict[str, Any] = {
                 "name": product.name,
                 "active": product.active,
-                "metadata": {
-                    **_stringify_metadata(product.metadata),
-                    "product_id": product.id,
-                    # Stripe products have no native lookup key, so it lives in
-                    # metadata. Prices DO have one -- see `_build_price_params`,
-                    # where the difference matters.
-                    "product_lookup_key": product.lookup_key or "",
-                },
+                "metadata": stripe_metadata(
+                    product.metadata,
+                    {
+                        "product_id": product.id,
+                        # Stripe products have no native lookup key, so it lives in
+                        # metadata. Prices DO have one -- see `_build_price_params`,
+                        # where the difference matters.
+                        "product_lookup_key": product.lookup_key or "",
+                    },
+                ),
             }
             if product.description:
                 params["description"] = product.description
@@ -87,9 +91,9 @@ class StripeCatalogSync:
             if product.external_id:
                 self._stripe.products.update(product.external_id, params)
             else:
+                before = self._stored_product(product.id)
                 created = self._stripe.products.create(params)
-                product.external_id = stripe_get(created, "id")
-                self._products.save(product)
+                self._save_product_id(product, before, stripe_get(created, "id"))
 
             return product
         except Exception as exc:
@@ -113,9 +117,10 @@ class StripeCatalogSync:
                 self.sync_product(product)
 
             params = self._build_price_params(price, product)
+            before = self._stored_price(price.id)
 
             if not price.external_id:
-                self._create_price(price, params)
+                self._create_price(price, params, before)
                 return price
 
             try:
@@ -123,13 +128,13 @@ class StripeCatalogSync:
             except Exception:
                 # The price is gone from Stripe (deleted test data, a restored
                 # database, a different account). Recreate rather than fail.
-                self._create_price(price, params)
+                self._create_price(price, params, before)
                 return price
 
             if self._pricing_changed(existing, price, params):
                 # Prices are immutable: archive, then create the replacement.
                 self._stripe.prices.update(price.external_id, {"active": False})
-                self._create_price(price, params)
+                self._create_price(price, params, before)
                 return price
 
             updates: dict[str, Any] = {"active": price.active, "metadata": params["metadata"]}
@@ -182,24 +187,56 @@ class StripeCatalogSync:
 
     # -- Internals ---------------------------------------------------------
 
-    def _create_price(self, price: Price, params: Mapping[str, Any]) -> None:
+    def _create_price(self, price: Price, params: Mapping[str, Any], before: str | None) -> None:
         created = self._stripe.prices.create(dict(params))
         price.external_id = stripe_get(created, "id")
-        self._prices.save(price)
+        # See `_save_product_id`.
+        current = self._prices.find(price.id, with_trashed=True)
+        if current is not None and before is not None and row_contents(current, Price) != before:
+            current.external_id = price.external_id
+            self._prices.save(current)
+        else:
+            self._prices.save(price)
+
+    def _save_product_id(self, product: Product, before: str | None, external_id: str) -> None:
+        """Save the id Stripe assigned.
+
+        ``save()`` writes a whole row, so when the stored row was edited while
+        Stripe was answering, the id goes onto the edited row instead of writing
+        the old one over it.
+        """
+        product.external_id = external_id
+        current = self._products.find(product.id, with_trashed=True)
+        if current is not None and before is not None and row_contents(current, Product) != before:
+            current.external_id = external_id
+            self._products.save(current)
+        else:
+            self._products.save(product)
+
+    def _stored_product(self, product_id: str) -> str | None:
+        """What the store holds now, or ``None`` when the row is not stored yet."""
+        row = self._products.find(product_id, with_trashed=True)
+        return None if row is None else row_contents(row, Product)
+
+    def _stored_price(self, price_id: str) -> str | None:
+        row = self._prices.find(price_id, with_trashed=True)
+        return None if row is None else row_contents(row, Price)
 
     def _build_price_params(self, price: Price, product: Product) -> dict[str, Any]:
         params: dict[str, Any] = {
             "product": product.external_id,
             "currency": price.currency.lower(),
             "active": price.active,
-            "metadata": {
-                **_stringify_metadata(price.metadata),
-                # The shared internal ULID, linking an archived price to the one
-                # that replaced it.
-                "price_id": price.id,
-                "product_id": price.product_id,
-                "lookup_key": price.lookup_key or "",
-            },
+            "metadata": stripe_metadata(
+                price.metadata,
+                {
+                    # The shared internal ULID, linking an archived price to the
+                    # one that replaced it.
+                    "price_id": price.id,
+                    "product_id": price.product_id,
+                    "lookup_key": price.lookup_key or "",
+                },
+            ),
         }
 
         # Sent only when there IS one. Stripe sets no unit amount on a `tiered`
@@ -308,23 +345,6 @@ def _plain(value: Any) -> Any:
     if callable(to_dict):
         return _plain(to_dict())
     return value
-
-
-def _stringify_metadata(metadata: Mapping[str, Any] | None) -> dict[str, str]:
-    """Stripe metadata values must be strings; coerce whatever the host stored.
-
-    ``None`` values are DROPPED rather than sent as ``"None"``. Stripe treats an
-    empty-string metadata value as a deletion, and the string ``"None"`` as a
-    literal -- neither is what a null field means.
-    """
-    if not metadata:
-        return {}
-    out: dict[str, str] = {}
-    for key, value in metadata.items():
-        if value is None:
-            continue
-        out[key] = value if isinstance(value, str) else json.dumps(value, sort_keys=True)
-    return out
 
 
 def same_amount(a: Any, b: Any) -> bool:

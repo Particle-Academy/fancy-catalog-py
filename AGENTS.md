@@ -53,4 +53,10 @@ key; MCP id `fancy-ui`). This package is the registry entry `fancy-catalog-py`.
   KWD and others.
 - **Prices are immutable on Stripe.** Changing a compared field and syncing archives
   the old price and creates a new one, so `price.external_id` changes.
+- **Metadata reaches Stripe as strings.** A nested value is one JSON string there;
+  parse it if you read it back from Stripe. Metadata over Stripe's limits (50
+  keys, 40-character keys, 500-character values) raises `StripeMetadataError` and
+  that product or price is not sent.
+- **A store's `save()` must not move `updated_at` for a sync**, or
+  `is_out_of_sync` reports every synced row as edited.
 - **A tiered or custom-amount price has `unit_amount = None`**, which is not zero.

@@ -46,6 +46,7 @@ from .stores import (
 )
 from .stripe_checkout import StripeCheckout
 from .stripe_client import StripeLike
+from .stripe_metadata import StripeMetadataError
 from .stripe_sync import CatalogLogger, StripeCatalogSync
 from .types import (
     BillingScheme,
@@ -127,6 +128,7 @@ __all__ = [
     "StripeCatalogSync",
     "StripeCheckout",
     "StripeLike",
+    "StripeMetadataError",
     # -- Live contract --
     "CATALOG_LIVE",
     "catalog_live_event_names",

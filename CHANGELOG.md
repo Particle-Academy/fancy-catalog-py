@@ -8,6 +8,25 @@ version number is not a promise it can yet keep; the entries are.
 
 ## [Unreleased]
 
+### Fixed
+
+- A product or price edited while `sync_product_and_prices` was running was
+  marked as synced (`last_synced_at`) although Stripe never got the edit, and so
+  was a price added during the run. Such a row is no longer stamped, and an
+  earlier stamp that would hide the edit is cleared. Nothing to do.
+- An edit made while Stripe was creating the product or price was overwritten in
+  a store that returns copies, such as a database, when the new Stripe id was
+  saved. The id is now saved onto the edited row. Nothing to do; a sync reads
+  your store a few more times than before.
+- Nested metadata now reaches Stripe as the same JSON text the PHP and Node
+  packages send: keys keep their order, there are no spaces after separators,
+  non-ASCII text is not escaped, and `5.0` is sent as `5`. Nothing to do if you
+  parse the value. If you compare it as raw text, `["a", "b"]` is now `["a","b"]`.
+- Metadata over Stripe's limits (50 keys, 40-character keys, 500-character
+  values, no square brackets in keys) is refused with the new
+  `StripeMetadataError`, which names the key, before that product or price is
+  sent. If you catch Stripe's own error for this case, catch the new one too.
+
 ### Changed
 
 - Tests: the fancy-conformance pin moved from 0.71.0 to 0.72.0 (dev-only). No runtime change; nothing to do.

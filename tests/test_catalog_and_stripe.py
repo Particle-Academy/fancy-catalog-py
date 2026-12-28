@@ -237,7 +237,7 @@ def test_metadata_values_are_coerced_to_strings(catalog, stripe) -> None:  # typ
     catalog.sync_product(product)
     metadata = stripe.calls_to("products", "create")[0].params["metadata"]
     assert metadata["seats"] == "5"
-    assert metadata["flags"] == '["a", "b"]'
+    assert metadata["flags"] == '["a","b"]'
 
 
 def test_a_null_metadata_value_is_dropped_not_stringified(catalog, stripe) -> None:  # type: ignore[no-untyped-def]

@@ -34,6 +34,8 @@ Deliberate divergences are in a docstring at the point of divergence AND in
   aware.
 - `stripe_client.py` — the injected-client protocol. Six operations.
 - `stripe_sync.py` — product and price sync, including the immutability rules.
+- `stripe_metadata.py` — metadata as Stripe takes it: strings, within its limits.
+- `row_contents.py` — what a row holds, to spot an edit made during a sync.
 - `stripe_checkout.py` — Checkout sessions.
 - `catalog.py` — the unified surface plus terse authoring helpers.
 - `live.py` — the Live Contract, mirrored by the PHP twin and asserted against it.
@@ -86,6 +88,17 @@ another order reads as a change and archives a price that did not need
 replacing. `_canonical()` sorts. This is a deliberate divergence and it is
 tested.
 
+**A row edited while the sync ran is not stamped.** `row_contents` compares what
+the store held before and after, because an app need not maintain `updated_at`.
+`save()` writes a whole row, so the Stripe id goes onto the edited row rather than
+the old one being saved over it. `tests/test_sync_stamp.py` runs with stores that
+return copies as well as the in-memory ones, which share references and hide this.
+
+**Metadata text is the same in PHP, Node and Python.** `stripe_metadata` here,
+`src/stripe-metadata.ts` in `fancy-catalog-js` and `src/StripeMetadata.php` in
+`laravel-catalog` run the same `stripe-metadata-strings.json` fixture. Change all
+three together.
+
 **`test_connection` never leaks a Stripe error.** A raw API error can carry
 account identifiers and key prefixes, and that result is built for an admin
 screen.
@@ -126,7 +139,7 @@ installs nothing extra.
 ## Testing
 
 ```bash
-python -m pytest        # 150 tests, offline, no install required
+python -m pytest        # offline, no install required
 ruff check . && ruff format --check .
 mypy
 ```

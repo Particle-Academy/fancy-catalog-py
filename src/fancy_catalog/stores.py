@@ -9,6 +9,9 @@ exclude rows with a ``deleted_at`` unless ``with_trashed=True``, and ``remove``
 sets the timestamp rather than dropping the row. Financial history is the reason
 -- an invoice referencing a hard-deleted product is an invoice nobody can
 explain.
+
+A sync calls ``save`` to record ``external_id`` and ``last_synced_at``. Do not let
+that save move ``updated_at``, or every synced row looks edited.
 """
 
 from __future__ import annotations
