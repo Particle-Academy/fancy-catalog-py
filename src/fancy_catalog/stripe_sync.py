@@ -88,10 +88,15 @@ class StripeCatalogSync:
                 params["images"] = list(product.images)
 
             if product.external_id:
-                # Stripe keeps a field the request leaves out, so one that was
-                # removed here is sent empty, which clears it. Stripe has no way
-                # to clear statement_descriptor.
-                cleared = {"description": "", "unit_label": "", "images": ""}
+                # Stripe keeps a field the request leaves out, and clears one that
+                # is sent empty. For unit_label and images None means the app does
+                # not manage the field, so whatever Stripe has stays. Stripe has no
+                # way to clear statement_descriptor.
+                cleared = {"description": ""}
+                if product.unit_label is not None:
+                    cleared["unit_label"] = ""
+                if product.images is not None:
+                    cleared["images"] = ""
                 self._stripe.products.update(product.external_id, {**cleared, **params})
             else:
                 before = self._stored_product(product.id)
@@ -304,6 +309,8 @@ class StripeCatalogSync:
         if stripe_get(existing, "currency") != price.currency.lower():
             return True
 
+        if bool(stripe_get(existing, "recurring")) != price.is_recurring:
+            return True
         if price.is_recurring:
             desired = params.get("recurring") or {}
             current = stripe_get(existing, "recurring") or {}

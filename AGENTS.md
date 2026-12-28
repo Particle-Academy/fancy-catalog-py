@@ -58,8 +58,8 @@ key; MCP id `fancy-ui`). This package is the registry entry `fancy-catalog-py`.
   `external_id` alone. Sync again; do not clear `external_id`, which would make a
   second price. If you wrap the Stripe client, keep the `code` on its errors: a
   missing price is recognised by `resource_missing`.
-- **Your app's description, unit label and images win.** A sync clears the ones
-  that are empty in your app, also when somebody typed them in Stripe's dashboard.
+- **An empty description clears Stripe's.** `unit_label` and `images` are cleared only
+  by an empty string and an empty list; `None` leaves what Stripe has.
 - **Metadata reaches Stripe as strings.** A nested value is one JSON string there;
   parse it if you read it back from Stripe. Metadata over Stripe's limits (50
   keys, 40-character keys, 500-character values) raises `StripeMetadataError` and

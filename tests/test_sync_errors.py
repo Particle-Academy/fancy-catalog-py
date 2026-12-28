@@ -217,16 +217,68 @@ def test_a_customer_chosen_amount_is_replaced_only_when_its_limits_changed(
     assert len(stripe.calls_to("prices", "create")) == created
 
 
+ONE_TIME: dict[str, Any] = {"type": "one_time", "recurring_interval": None}
+
+
 @pytest.mark.parametrize(
-    "fields",
-    [
-        {"description": None, "unit_label": None, "images": None},
-        {"description": "", "unit_label": "", "images": []},
-    ],
-    ids=["null", "empty"],
+    ("stored", "at_stripe", "created"),
+    [(ONE_TIME, {}, 1), ({}, {"recurring": None}, 1), (ONE_TIME, {"recurring": None}, 0)],
+    ids=["to one-time", "to recurring", "still one-time"],
 )
-def test_what_was_removed_from_a_product_is_cleared_at_stripe(fields: dict[str, Any]) -> None:
+def test_a_price_switched_between_recurring_and_one_time_is_replaced(
+    stored: dict[str, Any], at_stripe: dict[str, Any], created: int
+) -> None:
+    stripe, catalog, price = _set_up(stored, at_stripe)
+
+    catalog.sync_price(price)
+
+    creates = stripe.calls_to("prices", "create")
+    assert len(creates) == created
+    assert (_stored_id(catalog, price) == "price_old") is (created == 0)
+    if created:
+        updates = stripe.calls_to("prices", "update")
+        assert [call.args for call in updates] == [("price_old", {"active": False})]
+        assert ("recurring" in creates[0].params) is price.is_recurring
+
+
+def test_a_one_time_price_is_created_without_a_type_which_stripe_does_not_know() -> None:
+    stripe, catalog, price = _set_up({**ONE_TIME, "external_id": None})
+
+    catalog.sync_price(price)
+
+    assert not {"type", "recurring"} & stripe.calls_to("prices", "create")[0].params.keys()
+
+
+@pytest.mark.parametrize(
+    ("lookup_key", "sent"),
+    [("pro-monthly", {"lookup_key": "pro-monthly", "transfer_lookup_key": True}), (None, {})],
+    ids=["a key", "no key"],
+)
+def test_a_lookup_key_is_sent_when_only_that_changed(
+    lookup_key: str | None, sent: dict[str, Any]
+) -> None:
+    stripe, catalog, price = _set_up({"lookup_key": lookup_key})
+
+    catalog.sync_price(price)
+
+    assert stripe.calls_to("prices", "create") == []
+    update = stripe.calls_to("prices", "update")[0].params
+    assert {k: v for k, v in update.items() if k not in ("active", "metadata")} == sent
+
+
+def test_a_removed_description_is_cleared_and_unmanaged_fields_are_left_alone() -> None:
     stripe, catalog, _price = _set_up()
+    fields: dict[str, Any] = {"description": None, "unit_label": None, "images": None}
+    catalog.sync_product(catalog.create_product("Pro", external_id="prod_y", **fields))
+
+    sent = stripe.calls_to("products", "update")[0].params
+    assert sent["description"] == ""
+    assert not {"unit_label", "images"} & sent.keys()
+
+
+def test_fields_the_app_emptied_are_cleared_at_stripe() -> None:
+    stripe, catalog, _price = _set_up()
+    fields: dict[str, Any] = {"description": "", "unit_label": "", "images": []}
     catalog.sync_product(catalog.create_product("Pro", external_id="prod_y", **fields))
 
     sent = stripe.calls_to("products", "update")[0].params
@@ -243,7 +295,7 @@ def test_set_fields_are_sent_and_empty_ones_left_out_of_a_new_product() -> None:
         "images": ["https://example.com/a.png"],
     }
     catalog.sync_product(catalog.create_product("Pro", external_id="prod_y", **fields))
-    catalog.sync_product(catalog.create_product("New", description=""))
+    catalog.sync_product(catalog.create_product("New", description="", unit_label="", images=[]))
 
     sent = stripe.calls_to("products", "update")[0].params
     assert {key: sent.get(key) for key in fields} == fields

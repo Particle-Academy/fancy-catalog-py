@@ -8,6 +8,10 @@ version number is not a promise it can yet keep; the entries are.
 
 ## [Unreleased]
 
+**If you have tiered prices, or prices where the customer chooses the amount:** until
+now every sync replaced those prices at Stripe. You may find archived copies there, and
+subscriptions on older copies keep running on them.
+
 ### Fixed
 
 - **A Stripe error no longer makes a second price.** `sync_price` took every error as
@@ -43,12 +47,19 @@ version number is not a promise it can yet keep; the entries are.
   of its answer unless they are asked for, and returns them in another form, so they
   always looked changed: each sync archived the price and made a new one. The same
   happened to a price where the customer chooses the amount. Nothing to do. The
-  archived copies can stay, and subscriptions on them keep working.
-- **A removed description, unit label or image list is now removed at Stripe too.**
-  It was left out of the update, so Stripe kept the old one. Usually nothing to do. If
-  somebody typed one of these only in Stripe's dashboard, put it in your app before the
-  next sync, which clears it otherwise. Stripe has no way to clear a statement
-  descriptor, so a removed one still stays there.
+  archived copies can stay.
+- **A removed description is now removed at Stripe too.** It was left out of the
+  update, so Stripe kept the old one. Usually nothing to do. If somebody typed a
+  description only in Stripe's dashboard, put it in your app before the next sync, which
+  clears it otherwise.
+- **An emptied unit label or image list is now cleared at Stripe too.** Only an empty
+  string or an empty list clears it. `None` means your app does not manage the field, and
+  what Stripe has stays. Nothing to do if you store `None`. If you store an empty value and
+  keep the real one only in Stripe's dashboard, store `None` instead. A statement
+  descriptor cannot be cleared at Stripe.
+- **A price switched between recurring and one-time is now replaced at Stripe,** like any
+  other change of pricing. Switching to one-time was never noticed. Usually nothing to
+  do. A price you switched earlier is replaced on its next sync.
 
 ## [0.4.0] - 2026-12-28
 
