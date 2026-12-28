@@ -8,6 +8,8 @@ version number is not a promise it can yet keep; the entries are.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-28
+
 ### Fixed
 
 - A product or price edited while `sync_product_and_prices` was running was
