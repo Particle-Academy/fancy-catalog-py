@@ -8,6 +8,48 @@ version number is not a promise it can yet keep; the entries are.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A Stripe error no longer makes a second price.** `sync_price` took every error as
+  "Stripe does not have this price" and created another one: after a timeout, a rate
+  limit or a wrong key. Now it creates a price again only when Stripe says it
+  does not exist (`resource_missing`). Any other error is raised, and `external_id` stays
+  as it was.
+
+  What to do: usually nothing. Be ready for `sync_price` to raise Stripe's error, and sync
+  again. If you wrap the Stripe client and raise your own errors, keep Stripe's `code` on
+  them: that is how a missing price is recognised.
+
+  To find second prices that were already made, list the active ones that share a
+  `price_id`. This only reads:
+
+  ```python
+  from collections import defaultdict
+
+  from fancy_catalog.stripe_client import stripe_get
+
+  active = defaultdict(list)
+  prices = client.v1.prices.list({"active": True, "limit": 100})
+  for price in prices.auto_paging_iter():
+      if price_id := stripe_get(price.metadata, "price_id"):
+          active[price_id].append(price.id)
+  duplicates = {key: ids for key, ids in active.items() if len(ids) > 1}
+  ```
+
+  Per `price_id`, the price in your own `external_id` is the current one. Look at the
+  subscriptions on the others before you archive them in Stripe: a customer on an
+  old price keeps paying it.
+- **A tiered price is no longer replaced on every sync.** Stripe leaves the tiers out
+  of its answer unless they are asked for, and returns them in another form, so they
+  always looked changed: each sync archived the price and made a new one. The same
+  happened to a price where the customer chooses the amount. Nothing to do. The
+  archived copies can stay, and subscriptions on them keep working.
+- **A removed description, unit label or image list is now removed at Stripe too.**
+  It was left out of the update, so Stripe kept the old one. Usually nothing to do. If
+  somebody typed one of these only in Stripe's dashboard, put it in your app before the
+  next sync, which clears it otherwise. Stripe has no way to clear a statement
+  descriptor, so a removed one still stays there.
+
 ## [0.4.0] - 2026-12-28
 
 **If you sell in Ugandan shillings (UGX), check your prices before you upgrade.

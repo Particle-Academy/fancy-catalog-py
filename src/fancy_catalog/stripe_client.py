@@ -32,8 +32,12 @@ service object without the warning. Verified against stripe-python 15.5.1 on
 
 Nothing here catches a specific Stripe exception class, because importing one
 would be the dependency this module exists to avoid. The sync layer catches
-:class:`Exception`, logs, and re-raises -- which is what the PHP twin does with
-``ApiErrorException`` and what the Node twin does with a bare ``catch``.
+:class:`Exception`, logs, and re-raises.
+
+One error is recognised, by its ``code``: ``resource_missing`` from
+``prices.retrieve`` means Stripe has no such price, and the sync creates it.
+Stripe's own exceptions carry ``code``. A wrapper that raises its own errors has to
+copy it, or a price missing from Stripe raises instead of being created again.
 """
 
 from __future__ import annotations

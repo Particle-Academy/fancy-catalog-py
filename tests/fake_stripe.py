@@ -25,7 +25,14 @@ from typing import Any
 
 
 class StripeApiError(Exception):
-    """Stands in for ``stripe.StripeError``, which is not imported anywhere here."""
+    """Stands in for ``stripe.StripeError``, which is not imported anywhere here.
+
+    Like the real one it carries Stripe's ``code``, or ``None`` when there is none.
+    """
+
+    def __init__(self, message: str, code: str | None = None) -> None:
+        super().__init__(message)
+        self.code = code
 
 
 @dataclass(frozen=True)
@@ -92,8 +99,11 @@ class _Prices:
         if row is None:
             # What the real API does for an unknown id, and the branch the sync
             # layer relies on to recreate a price that vanished from Stripe.
-            raise StripeApiError(f"No such price: {price}")
-        return row
+            raise StripeApiError(f"No such price: {price}", code="resource_missing")
+        if "tiers" in (params or {}).get("expand", []):
+            return row
+        # Stripe leaves the tiers out unless the request expands them.
+        return {key: value for key, value in row.items() if key != "tiers"}
 
 
 class _Sessions:
@@ -128,6 +138,8 @@ class FakeStripe:
         self.calls: list[Call] = []
         #: Operations armed to raise, e.g. ``{"prices.create"}``.
         self.fail_on: set[str] = set()
+        #: The same, with the error to raise.
+        self.errors: dict[str, Exception] = {}
         self._counter = 0
 
         self.products = _Products(self)
@@ -142,6 +154,8 @@ class FakeStripe:
         self.calls.append(Call(service=service, method=method, args=args))
 
     def raise_if_armed(self, operation: str) -> None:
+        if operation in self.errors:
+            raise self.errors[operation]
         if operation in self.fail_on:
             raise StripeApiError(f"armed failure: {operation}")
 

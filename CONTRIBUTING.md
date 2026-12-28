@@ -87,12 +87,17 @@ time anyone reprices something that has one. It is also sent on the
 metadata-only update path, because changing *only* the lookup key leaves pricing
 untouched and would otherwise never reach Stripe.
 
-**Structures are compared with SORTED keys.** Both twins compare tiers and
-`transform_quantity` with `json_encode` / `JSON.stringify`, which is
-insertion-ordered — so the same tier list read back from Stripe with its keys in
-another order reads as a change and archives a price that did not need
-replacing. `_canonical()` sorts. This is a deliberate divergence and it is
-tested.
+**Stripe does not return a price as it was sent.** Tiers come back only with
+`expand`, with every amount written twice and `up_to: null` for `inf`;
+`custom_unit_amount` comes back without `enabled`; keys come in Stripe's order.
+Compare with `_comparable_tiers`, `_comparable_custom_amount` and, for
+`transform_quantity`, as dicts. A false difference archives a live price on every
+sync.
+
+**Only `resource_missing` from `prices.retrieve` means a price is gone.** Every
+other error is raised. Creating a price after any other error leaves two on sale.
+`tests/test_sync_errors.py` has the same cases as the tests in `laravel-catalog` and
+`fancy-catalog-js`.
 
 **A row edited while the sync ran is not stamped.** `row_contents` compares what
 the store held before and after, because an app need not maintain `updated_at`.

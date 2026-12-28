@@ -54,6 +54,12 @@ key; MCP id `fancy-ui`). This package is the registry entry `fancy-catalog-py`.
   fractions; `to_minor_units_for` refuses `5.50` of them.
 - **Prices are immutable on Stripe.** Changing a compared field and syncing archives
   the old price and creates a new one, so `price.external_id` changes.
+- **A sync raises Stripe's errors** (timeout, rate limit, wrong key) and leaves
+  `external_id` alone. Sync again; do not clear `external_id`, which would make a
+  second price. If you wrap the Stripe client, keep the `code` on its errors: a
+  missing price is recognised by `resource_missing`.
+- **Your app's description, unit label and images win.** A sync clears the ones
+  that are empty in your app, also when somebody typed them in Stripe's dashboard.
 - **Metadata reaches Stripe as strings.** A nested value is one JSON string there;
   parse it if you read it back from Stripe. Metadata over Stripe's limits (50
   keys, 40-character keys, 500-character values) raises `StripeMetadataError` and

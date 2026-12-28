@@ -20,7 +20,6 @@ amount and nothing anywhere reports it.
 
 from __future__ import annotations
 
-import json
 from collections.abc import Mapping
 from typing import Any, Protocol
 
@@ -89,7 +88,11 @@ class StripeCatalogSync:
                 params["images"] = list(product.images)
 
             if product.external_id:
-                self._stripe.products.update(product.external_id, params)
+                # Stripe keeps a field the request leaves out, so one that was
+                # removed here is sent empty, which clears it. Stripe has no way
+                # to clear statement_descriptor.
+                cleared = {"description": "", "unit_label": "", "images": ""}
+                self._stripe.products.update(product.external_id, {**cleared, **params})
             else:
                 before = self._stored_product(product.id)
                 created = self._stripe.products.create(params)
@@ -119,20 +122,15 @@ class StripeCatalogSync:
             params = self._build_price_params(price, product)
             before = self._stored_price(price.id)
 
-            if not price.external_id:
-                self._create_price(price, params, before)
-                return price
-
-            try:
-                existing = self._stripe.prices.retrieve(price.external_id)
-            except Exception:
-                # The price is gone from Stripe (deleted test data, a restored
-                # database, a different account). Recreate rather than fail.
+            existing = self._find_stripe_price(price.external_id) if price.external_id else None
+            if not price.external_id or existing is None:
                 self._create_price(price, params, before)
                 return price
 
             if self._pricing_changed(existing, price, params):
-                # Prices are immutable: archive, then create the replacement.
+                # Prices are immutable: archive, then create the replacement. If
+                # either fails, external_id still names the old price, so the next
+                # sync does this again.
                 self._stripe.prices.update(price.external_id, {"active": False})
                 self._create_price(price, params, before)
                 return price
@@ -186,6 +184,21 @@ class StripeCatalogSync:
             )
 
     # -- Internals ---------------------------------------------------------
+
+    def _find_stripe_price(self, external_id: str) -> Any | None:
+        """The price Stripe holds, or ``None`` when Stripe says there is none.
+
+        Stripe says so for deleted test data, a restored database or a different
+        account. Any other error is raised: after a timeout or a rate limit the
+        price may well exist, and creating it again would leave two on sale.
+        """
+        try:
+            # Stripe leaves the tiers out unless they are asked for.
+            return self._stripe.prices.retrieve(external_id, {"expand": ["tiers"]})
+        except Exception as exc:
+            if getattr(exc, "code", None) == "resource_missing":
+                return None
+            raise
 
     def _create_price(self, price: Price, params: Mapping[str, Any], before: str | None) -> None:
         created = self._stripe.prices.create(dict(params))
@@ -310,29 +323,56 @@ class StripeCatalogSync:
         if stripe_get(existing, "tiers_mode") != params.get("tiers_mode"):
             return True
 
-        for field, empty in (
-            ("tiers", []),
-            ("transform_quantity", {}),
-            ("custom_unit_amount", {}),
+        if _comparable_tiers(stripe_get(existing, "tiers")) != _comparable_tiers(
+            params.get("tiers")
         ):
-            if _canonical(stripe_get(existing, field) or empty) != _canonical(
-                params.get(field) or empty
-            ):
-                return True
+            return True
+        if _comparable_custom_amount(
+            stripe_get(existing, "custom_unit_amount")
+        ) != _comparable_custom_amount(params.get("custom_unit_amount")):
+            return True
+        # Compared as dicts, so the order of the keys does not matter.
+        return bool(
+            _plain(stripe_get(existing, "transform_quantity") or {})
+            != _plain(params.get("transform_quantity") or {})
+        )
 
-        return False
 
+def _comparable_tiers(tiers: Any) -> list[tuple[str, str, str]]:
+    """Tiers in one form, so the ones Stripe returns compare with the ones it was sent.
 
-def _canonical(value: Any) -> str:
-    """A stable string for comparing two nested structures.
-
-    Keys are SORTED, which the twins' ``json_encode`` / ``JSON.stringify``
-    comparisons are not: those compare insertion order, so the same tier list
-    arriving from Stripe with its keys in a different order reads as a change
-    and archives a price that did not need replacing. Cheap to get right here,
-    and a silent, billable mistake to get wrong.
+    Stripe returns every amount twice (``unit_amount`` and ``unit_amount_decimal``),
+    null for what was left out, and ``up_to: null`` for the ``inf`` it was given.
     """
-    return json.dumps(_plain(value), sort_keys=True, default=str)
+
+    def amount(tier: Mapping[str, Any], name: str) -> str:
+        value = tier.get(f"{name}_decimal")
+        if value is None:
+            value = tier.get(name)
+        text = str(0 if value is None else value)
+        return text.rstrip("0").rstrip(".") if "." in text else text
+
+    return [
+        (
+            "inf" if tier.get("up_to") is None else str(tier["up_to"]),
+            amount(tier, "flat_amount"),
+            amount(tier, "unit_amount"),
+        )
+        for tier in _plain(tiers or [])
+    ]
+
+
+def _comparable_custom_amount(custom: Any) -> list[int | None] | None:
+    """The limits of a customer-chosen amount, or ``None`` when there is none.
+
+    Stripe takes ``enabled`` but does not return it, and returns null for a limit
+    that was left out.
+    """
+    plain = _plain(custom or {})
+    if not plain or not plain.get("enabled", True):
+        return None
+    limits = (plain.get(name) for name in ("maximum", "minimum", "preset"))
+    return [None if limit is None else int(limit) for limit in limits]
 
 
 def _plain(value: Any) -> Any:

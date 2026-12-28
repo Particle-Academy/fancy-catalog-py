@@ -85,6 +85,14 @@ catalog.sync_price(price)  # old price archived, new one created
 price.external_id  # a NEW Stripe id
 ```
 
+When Stripe answers with an error, the sync raises it and `external_id` stays as it
+was, so you can sync again. The one exception is a price Stripe says does not exist
+(`code` is `resource_missing`): the sync creates it again.
+
+Syncing a product that is already on Stripe replaces its description, unit label and
+images there, and clears the ones that are empty in your app. Stripe has no way to
+clear a statement descriptor.
+
 ## Metadata and `last_synced_at`
 
 Your store keeps `metadata` as you wrote it. Stripe accepts only strings, so its
