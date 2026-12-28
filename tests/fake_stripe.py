@@ -40,6 +40,8 @@ class Call:
     service: str
     method: str
     args: tuple[Any, ...]
+    #: The request options of a create, such as the idempotency key.
+    options: Any = None
 
     @property
     def params(self) -> dict[str, Any]:
@@ -52,7 +54,7 @@ class _Products:
         self._p = parent
 
     def create(self, params: Any, options: Any = None) -> dict[str, Any]:
-        self._p.record("products", "create", params)
+        self._p.record("products", "create", params, options=options)
         self._p.raise_if_armed("products.create")
         product_id = f"prod_{self._p.next_id()}"
         row = {"id": product_id, **dict(params)}
@@ -78,7 +80,7 @@ class _Prices:
         self._p = parent
 
     def create(self, params: Any, options: Any = None) -> dict[str, Any]:
-        self._p.record("prices", "create", params)
+        self._p.record("prices", "create", params, options=options)
         self._p.raise_if_armed("prices.create")
         price_id = f"price_{self._p.next_id()}"
         row = {"id": price_id, **dict(params)}
@@ -150,8 +152,8 @@ class FakeStripe:
         self._counter += 1
         return f"{self._counter:04d}"
 
-    def record(self, service: str, method: str, *args: Any) -> None:
-        self.calls.append(Call(service=service, method=method, args=args))
+    def record(self, service: str, method: str, *args: Any, options: Any = None) -> None:
+        self.calls.append(Call(service=service, method=method, args=args, options=options))
 
     def raise_if_armed(self, operation: str) -> None:
         if operation in self.errors:

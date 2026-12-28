@@ -34,6 +34,7 @@ Deliberate divergences are in a docstring at the point of divergence AND in
   aware.
 - `stripe_client.py` — the injected-client protocol. Six operations.
 - `stripe_sync.py` — product and price sync, including the immutability rules.
+- `stripe_idempotency_key.py` — the key every create sends, so a retry makes nothing twice.
 - `stripe_metadata.py` — metadata as Stripe takes it: strings, within its limits.
 - `row_contents.py` — what a row holds, to spot an edit made during a sync.
 - `stripe_checkout.py` — Checkout sessions.
@@ -98,6 +99,12 @@ sync.
 other error is raised. Creating a price after any other error leaves two on sale.
 `tests/test_sync_errors.py` has the same cases as the tests in `laravel-catalog` and
 `fancy-catalog-js`.
+
+**Every create sends an idempotency key, and the key covers everything sent.**
+`stripe_idempotency_key` hashes the row's id, all the parameters and the Stripe id being
+replaced. Leave one out and Stripe refuses the key, or returns the archived price when
+an amount changes and changes back. No time or randomness: a retry must give the same key.
+Change it together with `laravel-catalog` and `fancy-catalog-js`: `tests/fixtures/stripe-idempotency-keys.json` is the same file in all three.
 
 **A row edited while the sync ran is not stamped.** `row_contents` compares what
 the store held before and after, because an app need not maintain `updated_at`.

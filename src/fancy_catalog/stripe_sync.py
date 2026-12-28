@@ -26,6 +26,7 @@ from typing import Any, Protocol
 from .row_contents import row_contents
 from .stores import PriceStore, ProductStore
 from .stripe_client import StripeLike, stripe_get
+from .stripe_idempotency_key import stripe_idempotency_key
 from .stripe_metadata import stripe_metadata
 from .types import ConnectionTestResult, Price, Product
 
@@ -100,7 +101,9 @@ class StripeCatalogSync:
                 self._stripe.products.update(product.external_id, {**cleared, **params})
             else:
                 before = self._stored_product(product.id)
-                created = self._stripe.products.create(params)
+                key = stripe_idempotency_key("product", product.id, params)
+                options = [{"idempotency_key": key}] if key else []
+                created = self._stripe.products.create(params, *options)
                 self._save_product_id(product, before, stripe_get(created, "id"))
 
             return product
@@ -206,7 +209,10 @@ class StripeCatalogSync:
             raise
 
     def _create_price(self, price: Price, params: Mapping[str, Any], before: str | None) -> None:
-        created = self._stripe.prices.create(dict(params))
+        # external_id still names the price this one replaces, if there is one.
+        key = stripe_idempotency_key("price", price.id, params, price.external_id)
+        options = [{"idempotency_key": key}] if key else []
+        created = self._stripe.prices.create(dict(params), *options)
         price.external_id = stripe_get(created, "id")
         # See `_save_product_id`.
         current = self._prices.find(price.id, with_trashed=True)

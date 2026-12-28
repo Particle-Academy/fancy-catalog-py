@@ -8,6 +8,25 @@ version number is not a promise it can yet keep; the entries are.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A lost answer from Stripe no longer makes a second product or price.** When Stripe
+  created one but the answer never arrived, for example after a timeout, the next sync
+  created another. Every create now carries an idempotency key, so the next sync gets the
+  first one back.
+
+  What to do: nothing to turn on. After an error, sync again within 24 hours and before
+  you edit the product or price: Stripe may forget the key after that, and changed
+  fields count as a new create. Two things to know during those 24 hours. If Stripe
+  answered a create with a server error (500), it repeats that error to every retry, so
+  look in the Stripe Dashboard for what was made. And if you delete a product at Stripe
+  and clear its `external_id`, an unchanged product gets the deleted id back: change a
+  field, such as its metadata, before you sync.
+
+  If you pass your own object as the Stripe client, its `products.create` and
+  `prices.create` must accept the second argument, `options`, that `StripeLike` declares,
+  and pass it on: the key is there.
+
 ## [0.4.1] - 2026-12-28
 
 **If you have tiered prices, or prices where the customer chooses the amount:** until

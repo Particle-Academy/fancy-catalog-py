@@ -1,0 +1,241 @@
+[
+  {
+    "name": "a new price",
+    "kind": "price",
+    "id": "01A",
+    "replaces": null,
+    "params": {
+      "product": "prod_1",
+      "currency": "usd",
+      "active": true,
+      "metadata": {
+        "price_id": "01A",
+        "product_id": "01B",
+        "lookup_key": ""
+      },
+      "unit_amount": 1900,
+      "recurring": {
+        "interval": "month",
+        "interval_count": 1,
+        "usage_type": "licensed"
+      }
+    },
+    "key": "catalog-v1-7ed9464c4d32c3899e2753d74e9abc4062e59abc0f89adfe552aef698f5ffa84"
+  },
+  {
+    "name": "the same price with its parameters in another order",
+    "kind": "price",
+    "id": "01A",
+    "replaces": null,
+    "params": {
+      "recurring": {
+        "usage_type": "licensed",
+        "interval_count": 1,
+        "interval": "month"
+      },
+      "unit_amount": 1900,
+      "metadata": {
+        "lookup_key": "",
+        "product_id": "01B",
+        "price_id": "01A"
+      },
+      "active": true,
+      "currency": "usd",
+      "product": "prod_1"
+    },
+    "key": "catalog-v1-7ed9464c4d32c3899e2753d74e9abc4062e59abc0f89adfe552aef698f5ffa84"
+  },
+  {
+    "name": "the same price with its numbers as text",
+    "kind": "price",
+    "id": "01A",
+    "replaces": null,
+    "params": {
+      "product": "prod_1",
+      "currency": "usd",
+      "active": true,
+      "metadata": {
+        "price_id": "01A",
+        "product_id": "01B",
+        "lookup_key": ""
+      },
+      "unit_amount": "1900",
+      "recurring": {
+        "interval": "month",
+        "interval_count": 1,
+        "usage_type": "licensed"
+      }
+    },
+    "key": "catalog-v1-7ed9464c4d32c3899e2753d74e9abc4062e59abc0f89adfe552aef698f5ffa84"
+  },
+  {
+    "name": "another amount",
+    "kind": "price",
+    "id": "01A",
+    "replaces": null,
+    "params": {
+      "product": "prod_1",
+      "currency": "usd",
+      "active": true,
+      "metadata": {
+        "price_id": "01A",
+        "product_id": "01B",
+        "lookup_key": ""
+      },
+      "unit_amount": 2900,
+      "recurring": {
+        "interval": "month",
+        "interval_count": 1,
+        "usage_type": "licensed"
+      }
+    },
+    "key": "catalog-v1-4e48a9fbf1ccbca7a0d977bd280791556fc1fb7c4ff76e24f11b9334342f695e"
+  },
+  {
+    "name": "a replacement",
+    "kind": "price",
+    "id": "01A",
+    "replaces": "price_old",
+    "params": {
+      "product": "prod_1",
+      "currency": "usd",
+      "active": true,
+      "metadata": {
+        "price_id": "01A",
+        "product_id": "01B",
+        "lookup_key": ""
+      },
+      "unit_amount": 1900,
+      "recurring": {
+        "interval": "month",
+        "interval_count": 1,
+        "usage_type": "licensed"
+      }
+    },
+    "key": "catalog-v1-8131f682956c1c20d8a80154f1d3eb4de4e03a78e571c2afdbec0aab999520f4"
+  },
+  {
+    "name": "another row",
+    "kind": "price",
+    "id": "01C",
+    "replaces": null,
+    "params": {
+      "product": "prod_1",
+      "currency": "usd",
+      "active": true,
+      "metadata": {
+        "price_id": "01A",
+        "product_id": "01B",
+        "lookup_key": ""
+      },
+      "unit_amount": 1900,
+      "recurring": {
+        "interval": "month",
+        "interval_count": 1,
+        "usage_type": "licensed"
+      }
+    },
+    "key": "catalog-v1-7e5224960cda386bc69b55fc73bd647eb438b393a1e9a8f1eee9681c92e7ef6a"
+  },
+  {
+    "name": "a product",
+    "kind": "product",
+    "id": "01B",
+    "replaces": null,
+    "params": {
+      "name": "Pro",
+      "active": true,
+      "metadata": {
+        "product_id": "01B"
+      },
+      "images": [
+        "https://example.com/a.png",
+        "https://example.com/b.png"
+      ]
+    },
+    "key": "catalog-v1-8fcd44aa0bb70778e686cade94e874a900ec4f2e87b5f7bada27556732f08350"
+  },
+  {
+    "name": "a product with its images in another order",
+    "kind": "product",
+    "id": "01B",
+    "replaces": null,
+    "params": {
+      "name": "Pro",
+      "active": true,
+      "metadata": {
+        "product_id": "01B"
+      },
+      "images": [
+        "https://example.com/b.png",
+        "https://example.com/a.png"
+      ]
+    },
+    "key": "catalog-v1-2eba55fd3abc5b954475428c76f23c3f9eb8c7daca7c122f3ae7cc65913d8920"
+  },
+  {
+    "name": "the same parameters as another kind",
+    "kind": "product",
+    "id": "01A",
+    "replaces": null,
+    "params": {
+      "product": "prod_1",
+      "currency": "usd",
+      "active": true,
+      "metadata": {
+        "price_id": "01A",
+        "product_id": "01B",
+        "lookup_key": ""
+      },
+      "unit_amount": 1900,
+      "recurring": {
+        "interval": "month",
+        "interval_count": 1,
+        "usage_type": "licensed"
+      }
+    },
+    "key": "catalog-v1-15438d2f7b4415badeef19ec6bfc781ca0188583783527df1273c9f3b8713e52"
+  },
+  {
+    "name": "tiers, and no metadata",
+    "kind": "price",
+    "id": "01A",
+    "replaces": null,
+    "params": {
+      "product": "prod_1",
+      "currency": "usd",
+      "active": false,
+      "metadata": {},
+      "billing_scheme": "tiered",
+      "tiers_mode": "graduated",
+      "tiers": [
+        {
+          "up_to": 10,
+          "unit_amount": 500
+        },
+        {
+          "up_to": "inf",
+          "unit_amount_decimal": "0.5"
+        }
+      ]
+    },
+    "key": "catalog-v1-5cdc3a006b6caf9735b01db772dc81eb8c98cf98173637cc2c0a7c327034df11"
+  },
+  {
+    "name": "text that JSON escapes, or that is not ASCII",
+    "kind": "product",
+    "id": "01B",
+    "replaces": null,
+    "params": {
+      "name": "Caf\u00e9 / \"Pro\" \\ \ud83d\ude80 \u2028\n\u0001\u007f",
+      "active": true,
+      "metadata": {
+        "0": "zero",
+        "10": "ten",
+        "9": "nine",
+        "\u00e9t\u00e9": "{\"a\":[1,true]}"
+      }
+    },
+    "key": "catalog-v1-688a9e3aa002dcde011eb4d1184248833c0f390519c81ced88c909423331fce3"
+  }
+]
