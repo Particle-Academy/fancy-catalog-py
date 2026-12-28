@@ -8,6 +8,8 @@ version number is not a promise it can yet keep; the entries are.
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-28
+
 ### Fixed
 
 - **A lost answer from Stripe no longer makes a second product or price.** When Stripe
