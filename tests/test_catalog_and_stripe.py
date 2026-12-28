@@ -21,6 +21,7 @@ from fancy_catalog import (
     CATALOG_LIVE,
     InMemoryPriceStore,
     InMemoryProductStore,
+    MoneyPrecisionError,
     Price,
     catalog_live_event_names,
     create_catalog,
@@ -711,3 +712,19 @@ def _php_live_contract() -> dict | None:
         "channel": channel.group(1) if channel else "",
         "events": events,
     }
+
+
+def test_a_ugx_amount_reaches_stripe_with_two_decimals(catalog, stripe) -> None:  # type: ignore[no-untyped-def]
+    # Stripe takes 5 UGX as 500, although the currency has no fractions.
+    product = catalog.create_product("Pro plan")
+    price = catalog.create_price(product.id, currency="UGX", amount="5000")
+    catalog.sync_product_and_prices(product)
+
+    assert price.unit_amount == 500_000
+    assert stripe.calls_to("prices", "create")[0].params["unit_amount"] == 500_000
+
+
+def test_a_fraction_of_a_shilling_is_refused(catalog) -> None:  # type: ignore[no-untyped-def]
+    product = catalog.create_product("Pro plan")
+    with pytest.raises(MoneyPrecisionError, match="UGX cannot have a fraction"):
+        catalog.create_price(product.id, currency="UGX", amount="5.50")

@@ -29,12 +29,14 @@ from .catalog import Catalog, create_catalog
 from .live import CATALOG_LIVE, catalog_live_event_names
 from .money import (
     THREE_DECIMAL_CURRENCIES,
+    WHOLE_UNIT_CURRENCIES,
     ZERO_DECIMAL_CURRENCIES,
     MoneyPrecisionError,
     currency_exponent,
     format_minor_units,
     line_total,
     to_minor_units,
+    to_minor_units_for,
 )
 from .stores import (
     InMemoryPriceStore,
@@ -111,11 +113,13 @@ __all__ = [
     # -- Money: integer minor units, never a float --
     "MoneyPrecisionError",
     "THREE_DECIMAL_CURRENCIES",
+    "WHOLE_UNIT_CURRENCIES",
     "ZERO_DECIMAL_CURRENCIES",
     "currency_exponent",
     "format_minor_units",
     "line_total",
     "to_minor_units",
+    "to_minor_units_for",
     # -- Persistence --
     "InMemoryPriceStore",
     "InMemoryProductFeatureStore",

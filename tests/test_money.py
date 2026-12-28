@@ -24,6 +24,7 @@ from fancy_catalog.money import (
     format_minor_units,
     line_total,
     to_minor_units,
+    to_minor_units_for,
 )
 
 SUITE = "shared/money-minor-units"
@@ -54,6 +55,8 @@ PINNED_SUITE_VERSION = "0.73.0"
 _IMPL = {
     "toMinorUnits": lambda i: to_minor_units(i["amount"], i["exponent"]),
     "formatMinorUnits": lambda i: format_minor_units(i["minor"], i["exponent"]),
+    "currencyExponent": lambda i: currency_exponent(i["currency"]),
+    "toMinorUnitsFor": lambda i: to_minor_units_for(i["amount"], i["currency"]),
     "lineTotal": lambda i: line_total(i["unitAmount"], i["quantity"]),
 }
 
@@ -262,6 +265,10 @@ def test_a_refund_line_is_the_exact_negation_of_its_charge() -> None:
         ("KRW", 0),
         ("VND", 0),
         ("XOF", 0),
+        ("UGX", 2),
+        ("isk", 2),
+        ("HUF", 2),
+        ("TWD", 2),
         ("KWD", 3),
         ("BHD", 3),
         ("OMR", 3),
@@ -277,3 +284,32 @@ def test_a_yen_price_is_not_multiplied_by_a_hundred() -> None:
     # 100000 is a hundred times the price, and it looks plausible in a log.
     assert to_minor_units("1000", currency_exponent("JPY")) == 1000
     assert to_minor_units("1000", currency_exponent("USD")) == 100_000
+
+
+# The examples on https://docs.stripe.com/currencies#special-cases.
+@pytest.mark.parametrize(
+    ("amount", "currency", "minor"),
+    [
+        ("5", "UGX", 500),
+        ("5.00", " ugx ", 500),
+        ("5", "ISK", 500),
+        ("-5", "UGX", -500),
+        ("10.45", "HUF", 1045),
+        ("800.45", "TWD", 80045),
+        ("19.99", "USD", 1999),
+        ("1000", "JPY", 1000),
+        ("1.005", "KWD", 1005),
+    ],
+)
+def test_an_amount_in_a_named_currency(amount: str, currency: str, minor: int) -> None:
+    assert to_minor_units_for(amount, currency) == minor
+
+
+@pytest.mark.parametrize(
+    ("amount", "currency"), [("5.50", "UGX"), ("5.005", "ugx"), ("0.01", "ISK"), ("5.5", "JPY")]
+)
+def test_a_fraction_of_a_currency_that_cannot_have_one_is_refused(
+    amount: str, currency: str
+) -> None:
+    with pytest.raises(MoneyPrecisionError, match=f"{currency.upper()} cannot have a fraction"):
+        to_minor_units_for(amount, currency)

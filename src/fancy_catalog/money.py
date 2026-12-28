@@ -31,11 +31,13 @@ from decimal import Decimal, InvalidOperation
 __all__ = [
     "MoneyPrecisionError",
     "THREE_DECIMAL_CURRENCIES",
+    "WHOLE_UNIT_CURRENCIES",
     "ZERO_DECIMAL_CURRENCIES",
     "currency_exponent",
     "format_minor_units",
     "line_total",
     "to_minor_units",
+    "to_minor_units_for",
 ]
 
 
@@ -49,15 +51,20 @@ class MoneyPrecisionError(ValueError):
     """
 
 
-#: Currencies with no minor unit, per Stripe's zero-decimal list. An amount in
-#: one of these is passed to Stripe as-is: JPY 1000 is ``unit_amount: 1000``,
-#: not 100000.
+#: Currencies whose amounts Stripe takes as they are: JPY 1000 is
+#: ``unit_amount: 1000``, not 100000. Stripe also lists UGX as zero-decimal, but
+#: takes its amounts with two decimals: see ``WHOLE_UNIT_CURRENCIES``.
 ZERO_DECIMAL_CURRENCIES = frozenset(
     {
         "BIF", "CLP", "DJF", "GNF", "JPY", "KMF", "KRW", "MGA",
-        "PYG", "RWF", "UGX", "VND", "VUV", "XAF", "XOF", "XPF",
+        "PYG", "RWF", "VND", "VUV", "XAF", "XOF", "XPF",
     }
 )  # fmt: skip
+
+#: Currencies that have no fractions, but whose amounts Stripe takes with two
+#: decimals that are always 00: 5 UGX is 500.
+#: https://docs.stripe.com/currencies#special-cases
+WHOLE_UNIT_CURRENCIES = frozenset({"ISK", "UGX"})
 
 #: Currencies with three minor digits.
 #:
@@ -70,7 +77,10 @@ THREE_DECIMAL_CURRENCIES = frozenset({"BHD", "IQD", "JOD", "KWD", "LYD", "OMR", 
 
 
 def currency_exponent(currency: str) -> int:
-    """The ISO-4217 minor-unit exponent for a currency code.
+    """How many minor digits Stripe's amounts in a currency have.
+
+    The ISO-4217 exponent, except for ISK and UGX: ISO gives them 0, and Stripe
+    takes their amounts with two decimals.
 
     Two for most of the world, zero for JPY and its peers, three for the Gulf
     dinars. **A hard-coded 100 is wrong for roughly a quarter of the world's
@@ -83,6 +93,26 @@ def currency_exponent(currency: str) -> int:
     if code in THREE_DECIMAL_CURRENCIES:
         return 3
     return 2
+
+
+def to_minor_units_for(amount: str | int | Decimal, currency: str) -> int:
+    """An amount in a named currency to whole minor units: ``"5"`` UGX is ``500``.
+
+    Unlike :func:`to_minor_units`, it knows the currency, so it also refuses a
+    fraction of one that has two decimals on Stripe but no fractions (ISK, UGX).
+    """
+    code = currency.strip().upper()
+    exponent = currency_exponent(code)
+
+    if exponent == 0 or code in WHOLE_UNIT_CURRENCIES:
+        try:
+            to_minor_units(amount, 0)
+        except MoneyPrecisionError as exc:
+            raise MoneyPrecisionError(
+                f"{code} cannot have a fraction; got {amount!r}. "
+                "Round it deliberately before converting."
+            ) from exc
+    return to_minor_units(amount, exponent)
 
 
 def to_minor_units(amount: str | int | Decimal, exponent: int = 2) -> int:

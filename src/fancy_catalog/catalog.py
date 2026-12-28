@@ -11,7 +11,7 @@ from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
 from typing import Any
 
-from .money import currency_exponent, to_minor_units
+from .money import to_minor_units_for
 from .row_contents import row_contents
 from .stores import (
     InMemoryPriceStore,
@@ -178,7 +178,7 @@ class Catalog:
 
         Give **either** ``unit_amount`` (already whole minor units, the way both
         twins and Stripe store it) **or** ``amount`` (a decimal string, converted
-        here through :func:`fancy_catalog.money.to_minor_units` using the
+        here through :func:`fancy_catalog.money.to_minor_units_for` using the
         currency's own exponent).
 
         ``amount`` exists because the conversion is where money gets lost and
@@ -208,7 +208,7 @@ class Catalog:
                 "carry the money."
             )
         if amount is not None:
-            unit_amount = to_minor_units(amount, currency_exponent(currency))
+            unit_amount = to_minor_units_for(amount, currency)
 
         price = Price(
             id=fields.pop("id", None) or ulid(),

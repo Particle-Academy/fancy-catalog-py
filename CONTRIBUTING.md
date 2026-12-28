@@ -61,6 +61,12 @@ whether the extra digit is a rounding question or a typo.
 for roughly a quarter of the world's currencies — by a factor of a hundred for
 JPY and a factor of ten for KWD.
 
+**The exponent is Stripe's, not ISO 4217's.** Stripe's page lists UGX as
+zero-decimal and, under
+[Special cases](https://docs.stripe.com/currencies#special-cases), says its amounts
+take two decimals. The special case is what the API takes. The PHP and Node
+versions do the same.
+
 **A price may have NO unit amount, and `None` is not zero.** Stripe sets none
 on a `tiered` or `custom_unit_amount` price: the tiers carry the money. It is
 OMITTED from the payload rather than sent as `None` (an API error alongside

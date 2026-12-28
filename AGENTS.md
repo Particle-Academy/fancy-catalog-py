@@ -36,7 +36,7 @@ key; MCP id `fancy-ui`). This package is the registry entry `fancy-catalog-py`.
   `subscription_checkout_url`.
 - **Stores:** `ProductStore`, `PriceStore`, `ProductFeatureStore` are protocols with
   in-memory, soft-delete-aware defaults.
-- **Money:** `to_minor_units(amount_str, exponent)`, `format_minor_units`,
+- **Money:** `to_minor_units_for(amount_str, "USD")`, `to_minor_units(amount_str, exponent)`, `format_minor_units`,
   `currency_exponent("JPY")`.
 - **Gating:** `fancy_catalog.features.create_catalog_feature_source(catalog,
   resolve_subscription=...)` plugs into `fancy_features.create_features(sources=[...])`.
@@ -50,7 +50,8 @@ key; MCP id `fancy-ui`). This package is the registry entry `fancy-catalog-py`.
   `TypeError`; excess precision (`"0.005"` at exponent 2) raises
   `MoneyPrecisionError` rather than rounding.
 - **Look the exponent up with `currency_exponent`.** Assuming 2 is wrong for JPY,
-  KWD and others.
+  KWD and others. Stripe takes 5 UGX or 5 ISK as `500` although neither has
+  fractions; `to_minor_units_for` refuses `5.50` of them.
 - **Prices are immutable on Stripe.** Changing a compared field and syncing archives
   the old price and creates a new one, so `price.external_id` changes.
 - **Metadata reaches Stripe as strings.** A nested value is one JSON string there;

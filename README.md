@@ -51,12 +51,14 @@ round(8.615 * 1000)  # 8614.  Rounding does not fix it, it moves it.
 ```
 
 ```python
-from fancy_catalog import to_minor_units, format_minor_units, currency_exponent
+from fancy_catalog import to_minor_units, to_minor_units_for, format_minor_units, currency_exponent
 
 to_minor_units("19.99", 2)  # 1999
 to_minor_units("8.615", 3)  # 8615
 to_minor_units("1000", currency_exponent("JPY"))  # 1000, not 100000
 to_minor_units("1.005", currency_exponent("KWD"))  # 1005
+to_minor_units_for("5", "UGX")  # 500 -- no fractions, but Stripe takes two decimals
+to_minor_units_for("5.50", "UGX")  # MoneyPrecisionError
 format_minor_units(-7, 2)  # "-0.07"
 
 to_minor_units(19.99, 2)  # TypeError -- a float has already lost it
